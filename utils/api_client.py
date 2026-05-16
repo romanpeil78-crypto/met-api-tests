@@ -1,4 +1,5 @@
-﻿"""HTTP client for Met Museum API with retry, timeouts and logging."""
+"""HTTP client for Met Museum API with retry, timeouts and logging."""
+import json
 import time
 from typing import Any, Optional
 
@@ -46,7 +47,13 @@ class MetApiClient:
         params: Optional[dict] = None,
     ) -> requests.Response:
         url = f"{self.base_url}{path}"
-        logger.info("REQ %s %s params=%s", method, url, params or {})
+        logger.debug(
+            "REQ %s %s | params=%s | headers=%s",
+            method,
+            url,
+            params or {},
+            dict(self.session.headers),
+        )
         start = time.perf_counter()
         try:
             response = self.session.request(
@@ -56,11 +63,17 @@ class MetApiClient:
                 timeout=self.timeout,
             )
         except requests.RequestException as exc:
-            logger.error("ERR %s %s: %s", method, url, exc)
+            logger.error(
+                "NETWORK ERROR %s %s | params=%s | error=%s",
+                method,
+                url,
+                params or {},
+                exc,
+            )
             raise
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
-            "RES %s %s %d (%.0f ms, %d B)",
+            "RES %s %s | status=%d | %.0f ms | %d B",
             method,
             url,
             response.status_code,
@@ -68,14 +81,40 @@ class MetApiClient:
             len(response.content),
         )
         if response.status_code >= 400:
-            logger.warning(
-                "Bad response %d, body: %s",
-                response.status_code,
-                response.text[:300],
-            )
+            self._log_error_details(method, url, params, response, elapsed_ms)
         return response
 
-    def get_object(self, object_id):
+    @staticmethod
+    def _log_error_details(
+        method: str,
+        url: str,
+        params: Optional[dict],
+        response: requests.Response,
+        elapsed_ms: float,
+    ) -> None:
+        """Логирует полный контекст неуспешного запроса для анализа."""
+        try:
+            body = json.dumps(response.json(), ensure_ascii=False, indent=2)
+        except Exception:
+            body = response.text
+
+        logger.error(
+            "ERROR DETAILS\n"
+            "  Request : %s %s\n"
+            "  Params  : %s\n"
+            "  Status  : %d (%.0f ms)\n"
+            "  Resp headers:\n%s\n"
+            "  Resp body:\n%s",
+            method,
+            url,
+            params or {},
+            response.status_code,
+            elapsed_ms,
+            "\n".join(f"    {k}: {v}" for k, v in response.headers.items()),
+            body,
+        )
+
+    def get_object(self, object_id: Any) -> requests.Response:
         return self._request("GET", f"/objects/{object_id}")
 
     def get_objects(
@@ -93,6 +132,6 @@ class MetApiClient:
     def get_departments(self) -> requests.Response:
         return self._request("GET", "/departments")
 
-    def search(self, query: str, **filters) -> requests.Response:
+    def search(self, query: str, **filters: Any) -> requests.Response:
         params: dict = {"q": query, **filters}
         return self._request("GET", "/search", params=params)

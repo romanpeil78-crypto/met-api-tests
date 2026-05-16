@@ -1,10 +1,10 @@
-﻿"""Pydantic-models for the artwork object endpoint."""
+"""Pydantic-models for the artwork object endpoint."""
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 class Constituent(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     constituentID: int
     role: Optional[str] = None
@@ -14,21 +14,21 @@ class Constituent(BaseModel):
     gender: Optional[str] = None
 
 class Tag(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     term: str
     AAT_URL: Optional[str] = None
     Wikidata_URL: Optional[str] = None
 
 class Measurement(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     elementName: Optional[str] = None
     elementDescription: Optional[str] = None
     elementMeasurements: Optional[dict[str, float]] = None
 
 class ArtworkObject(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     objectID: int
     accessionNumber: Optional[str] = None

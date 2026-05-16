@@ -28,6 +28,11 @@ class TestGetObjectById:
         try:
             artwork = ArtworkObject.model_validate(response.json())
         except ValidationError as exc:
+            logger.error(
+                "ValidationError для objectID=%s\nОтвет API (полный):\n%s",
+                object_id,
+                response.text,
+            )
             pytest.fail(f"Ответ не соответствует модели ArtworkObject:\n{exc}")
 
         assert artwork.objectID == object_id
@@ -41,9 +46,18 @@ class TestGetObjectById:
 
     def test_data_consistency_dates(self, api_client, known_object_ids):
         """Если обе даты заданы, начальная не должна быть позже конечной."""
-        response = api_client.get_object(known_object_ids["vermeer_young_woman"])
+        object_id = known_object_ids["vermeer_young_woman"]
+        response = api_client.get_object(object_id)
         assert response.status_code == 200
-        artwork = ArtworkObject.model_validate(response.json())
+        try:
+            artwork = ArtworkObject.model_validate(response.json())
+        except ValidationError as exc:
+            logger.error(
+                "ValidationError для objectID=%s\nОтвет API (полный):\n%s",
+                object_id,
+                response.text,
+            )
+            pytest.fail(f"Ответ не соответствует модели ArtworkObject:\n{exc}")
         if artwork.objectBeginDate is not None and artwork.objectEndDate is not None:
             assert artwork.objectBeginDate <= artwork.objectEndDate, (
                 f"objectBeginDate ({artwork.objectBeginDate}) > "
@@ -52,9 +66,18 @@ class TestGetObjectById:
 
     def test_image_consistency(self, api_client, known_object_ids):
         """Если есть основное изображение — должно быть и его маленькое превью."""
-        response = api_client.get_object(known_object_ids["monet_water_lilies"])
+        object_id = known_object_ids["monet_water_lilies"]
+        response = api_client.get_object(object_id)
         assert response.status_code == 200
-        artwork = ArtworkObject.model_validate(response.json())
+        try:
+            artwork = ArtworkObject.model_validate(response.json())
+        except ValidationError as exc:
+            logger.error(
+                "ValidationError для objectID=%s\nОтвет API (полный):\n%s",
+                object_id,
+                response.text,
+            )
+            pytest.fail(f"Ответ не соответствует модели ArtworkObject:\n{exc}")
         if artwork.primaryImage:
             assert artwork.primaryImageSmall, (
                 "При наличии primaryImage должен быть и primaryImageSmall"
@@ -79,7 +102,16 @@ class TestGetObjectById:
         object_id = known_object_ids[alias]
         response = api_client.get_object(object_id)
         assert response.status_code == 200
-        artwork = ArtworkObject.model_validate(response.json())
+        try:
+            artwork = ArtworkObject.model_validate(response.json())
+        except ValidationError as exc:
+            logger.error(
+                "ValidationError для alias=%s objectID=%s\nОтвет API (полный):\n%s",
+                alias,
+                object_id,
+                response.text,
+            )
+            pytest.fail(f"Ответ не соответствует модели ArtworkObject:\n{exc}")
         assert artwork.objectID == object_id
 
 class TestGetObjectByIdNegative:
@@ -87,7 +119,6 @@ class TestGetObjectByIdNegative:
 
     @pytest.mark.negative
     def test_nonexistent_id_returns_404(self, api_client):
-        # Используем заведомо невалидный большой ID
         response = api_client.get_object(999_999_999)
         assert response.status_code == 404, (
             f"Ожидался 404 для несуществующего ID, получен {response.status_code}"
